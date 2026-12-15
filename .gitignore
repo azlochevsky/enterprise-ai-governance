@@ -1,0 +1,17 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+build/
+.venv/
+
+# Environment Secrets
+.env
+.env.local
+.env.*.local
+
+# AWS CDK Staging
+infra/cdk.out/
+cdk.context.json
+
+# OS & Editor
+.DS_Store
