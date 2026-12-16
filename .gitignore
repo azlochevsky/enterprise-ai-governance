@@ -15,3 +15,5 @@ cdk.context.json
 
 # OS & Editor
 .DS_Store
+
+evals/*.html
