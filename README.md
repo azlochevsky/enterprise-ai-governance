@@ -1,9 +1,7 @@
 # Enterprise AI Governance & Grounded RAG Reference Architecture
 
-[![TypeScript](https://shields.io)](https://typescriptlang.org)
-[![AWS CDK](https://shields.io)](https://amazon.com)
-[![Amazon Bedrock](https://shields.io)](https://amazon.com)
-[![React](https://shields.io)](https://react.dev)
+<kbd>TypeScript 5.x</kbd> &nbsp; <kbd>AWS CDK v2</kbd> &nbsp; <kbd>Amazon Bedrock (Knowledge Bases & Guardrails)</kbd> &nbsp; <kbd>React 19</kbd> &nbsp; <kbd>Promptfoo</kbd>
+
 
 A production-grade, full-stack reference architecture demonstrating how to deploy **non-deterministic Generative AI models into regulated enterprise environments** with deterministic security, role-based knowledge governance, inline attribution, and human oversight.
 
