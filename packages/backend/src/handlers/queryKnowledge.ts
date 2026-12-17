@@ -7,6 +7,7 @@ import {
   BedrockRuntimeClient,
   ConverseCommand,
 } from "@aws-sdk/client-bedrock-runtime";
+import { getActivePromptConfig } from '../services/promptRegistry';
 
 const agentClient = new BedrockAgentRuntimeClient({ region: "us-east-1" });
 const runtimeClient = new BedrockRuntimeClient({ region: "us-east-1" });
@@ -47,7 +48,7 @@ export const handler = async (
     const jwtRole = event.requestContext?.authorizer?.jwt?.claims?.["custom:access_level"] as string | undefined;
     const mockRole = event.headers?.["x-mock-role"] || event.headers?.["X-Mock-Role"];
     const userRole = jwtRole || (mockRole === "privileged" ? "privileged" : "standard");
-    
+
     const allowedAccessLevels =
       userRole === "privileged" ? ["standard", "privileged"] : ["standard"];
 
@@ -105,12 +106,13 @@ export const handler = async (
       .map((c) => `[${c.id} - ${c.documentName}]: ${c.excerpt}`)
       .join("\n\n");
 
+    const promptConfig = await getActivePromptConfig();
     const converseResponse = await runtimeClient.send(
       new ConverseCommand({
-        modelId: "us.anthropic.claude-haiku-4-5-20251001-v1:0", // Matches your active inference profile
+        modelId: promptConfig.modelId || "us.anthropic.claude-haiku-4-5-20251001-v1:0",
         system: [
           {
-            text: [
+            text: promptConfig.systemPrompt || [
               "You are a compliance-grade enterprise knowledge assistant.",
               "Answer the user's question strictly using ONLY the provided numbered sources.",
               "Cite your claims inline using [Source 1], [Source 2], etc.",
@@ -147,10 +149,24 @@ export const handler = async (
           trace: "enabled",
         },
         inferenceConfig: {
-          temperature: 0.0,
+          temperature: promptConfig.temperature ?? 0.0,
           maxTokens: 1024,
         },
       })
+    );
+
+    console.log(
+      JSON.stringify({
+        eventType: "GOVERNANCE_AUDIT",
+        timestamp: new Date().toISOString(),
+        promptVersion: promptConfig.version,
+        modelId: promptConfig.modelId,
+        userRole,
+        averageConfidence,
+        driftFlag: requiresHumanReview ? 1 : 0,
+        citationCount: citations.length,
+      }, 
+      null, 2)
     );
 
     // Log Guardrail intervention telemetry to CloudWatch for audit & red-team verification

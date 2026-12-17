@@ -8,7 +8,8 @@ import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as bedrock from "aws-cdk-lib/aws-bedrock";
-
+import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 
 export interface AiGovernanceStackProps extends cdk.StackProps {
   knowledgeBaseId: string;
@@ -117,6 +118,39 @@ export class AiGovernanceStack extends cdk.Stack {
       }
     );
 
+    // 1.6 DynamoDB Prompt & Model Version Registry (Supports Instant Rollback)
+    const promptRegistryTable = new dynamodb.Table(this, "PromptRegistryTable", {
+      tableName: "enterprise-ai-prompt-registry",
+      partitionKey: { name: "pk", type: dynamodb.AttributeType.STRING }, // e.g., "POLICY_ASSISTANT"
+      sortKey: { name: "sk", type: dynamodb.AttributeType.STRING },      // e.g., "ACTIVE" or "VERSION#v1"
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    // 1.7 CloudWatch Metric Filter & Alarm for Model / Confidence Drift Detection
+    const lowConfidenceMetric = new logs.MetricFilter(this, "LowConfidenceDriftFilter", {
+      logGroup,
+      metricNamespace: "EnterpriseAIGovernance",
+      metricName: "LowConfidenceOrDriftCount",
+      filterPattern: logs.FilterPattern.stringValue("$.eventType", "=", "GOVERNANCE_AUDIT"),
+      metricValue: "$.driftFlag", // 1 when averageConfidence < threshold, else 0
+    });
+
+    new cloudwatch.Alarm(this, "ModelDriftAnomalyAlarm", {
+      alarmName: "EnterpriseAI-ConfidenceDriftAlarm",
+      alarmDescription:
+        "Triggers when low-confidence or ungrounded responses spike, indicating knowledge or model drift.",
+      metric: lowConfidenceMetric.metric({
+        statistic: "Sum",
+        period: cdk.Duration.minutes(15),
+      }),
+      threshold: 5,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
     // 2. TypeScript Lambda Bundled via esbuild
     const queryKnowledgeFn = new NodejsFunction(this, "QueryKnowledgeHandler", {
       functionName: "enterprise-ai-governance-query",
@@ -142,6 +176,10 @@ export class AiGovernanceStack extends cdk.Stack {
         externalModules: [],
       },
     });
+
+    // Add promptRegistryTable.tableName to queryKnowledgeFn's environment block
+    promptRegistryTable.grantReadWriteData(queryKnowledgeFn);
+
 
     // 3. Least-Privilege IAM Policies (Scoped to exact KB, Model, and Guardrail)
     queryKnowledgeFn.addToRolePolicy(
