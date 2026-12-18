@@ -106,5 +106,5 @@ npm run dev
 ## Roadmap
 * [x] **Phase 1:** Role-aware RAG with S3 metadata sidecars, inline citations, and confidence scoring
 * [x] **Phase 2:** AWS CDK-managed Bedrock Guardrails (Prompt Attack, PII masking/blocking, Denied Topics, Contextual Grounding) & React HITL Console
-* [ ] **Phase 3:** Automated CI/CD red-teaming, hallucination, and bias evaluation suite with **Promptfoo**
-* [ ] **Phase 4:** DynamoDB versioned prompt registry with instant rollback and CloudWatch drift metrics
+* [x] **Phase 3:** Automated CI/CD red-teaming, hallucination, and bias evaluation suite with **Promptfoo**
+* [x] **Phase 4:** DynamoDB versioned prompt registry with instant rollback and CloudWatch drift metrics

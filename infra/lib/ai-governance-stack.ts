@@ -167,6 +167,7 @@ export class AiGovernanceStack extends cdk.Stack {
         BEDROCK_KB_ID: props.knowledgeBaseId,
         BEDROCK_GUARDRAIL_ID: guardrail.attrGuardrailId,
         BEDROCK_GUARDRAIL_VERSION: guardrailVersion.attrVersion,
+        PROMPT_REGISTRY_TABLE: promptRegistryTable.tableName,
         NODE_OPTIONS: "--enable-source-maps",
       },
       bundling: {

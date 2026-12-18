@@ -1,0 +1,39 @@
+name: Enterprise AI Governance CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-and-cdk-checks:
+    name: Backend Unit Tests & CDK Synth
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run Backend Unit Tests (Vitest)
+        working-directory: packages/backend
+        run: |
+          npm ci
+          npm test
+
+      - name: Verify Frontend TypeScript Build
+        working-directory: packages/frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Synthesize AWS CDK Infrastructure
+        working-directory: infra
+        env:
+          BEDROCK_KB_ID: "CI_PLACEHOLDER_KB_ID"
+          CDK_DEFAULT_ACCOUNT: "123456789012"
+          CDK_DEFAULT_REGION: "us-east-1"
+        run: |
+          npm ci
+          npx cdk synth
