@@ -29,11 +29,22 @@ vi.mock("@aws-sdk/client-bedrock-runtime", () => ({
 
 import { handler } from "./queryKnowledge";
 
-function buildMockEvent(question: string, mockRole?: string) {
+function buildMockEvent(question: string, accessLevel?: string) {
   return {
     body: JSON.stringify({ question }),
-    headers: mockRole ? { "x-mock-role": mockRole } : {},
-    requestContext: {},
+    headers: {},
+    requestContext: accessLevel
+      ? {
+          authorizer: {
+            jwt: {
+              claims: {
+                email: "exec@demo.local",
+                "custom:access_level": accessLevel,
+              },
+            },
+          },
+        }
+      : {},
   } as any;
 }
 

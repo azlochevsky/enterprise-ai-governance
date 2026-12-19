@@ -10,6 +10,8 @@ import * as logs from "aws-cdk-lib/aws-logs";
 import * as bedrock from "aws-cdk-lib/aws-bedrock";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
+import * as cognito from "aws-cdk-lib/aws-cognito";
+import { HttpUserPoolAuthorizer } from "aws-cdk-lib/aws-apigatewayv2-authorizers";
 
 export interface AiGovernanceStackProps extends cdk.StackProps {
   knowledgeBaseId: string;
@@ -151,6 +153,34 @@ export class AiGovernanceStack extends cdk.Stack {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
 
+    // 1.8 Amazon Cognito User Pool with Custom RBAC Access Level Attribute
+    const userPool = new cognito.UserPool(this, "GovernanceUserPool", {
+      userPoolName: "enterprise-ai-governance-users",
+      selfSignUpEnabled: false, // Enterprise security: admin-provisioned accounts only
+      signInAliases: { email: true },
+      autoVerify: { email: true },
+      customAttributes: {
+        access_level: new cognito.StringAttribute({ mutable: true }),
+      },
+      passwordPolicy: {
+        minLength: 10,
+        requireLowercase: true,
+        requireUppercase: true,
+        requireDigits: true,
+        requireSymbols: false,
+      },
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    const userPoolClient = userPool.addClient("GovernanceWebClient", {
+      userPoolClientName: "governance-react-console",
+      authFlows: {
+        userPassword: true,
+        userSrp: true,
+      },
+      generateSecret: false, // Public SPA client
+    });
+
     // 2. TypeScript Lambda Bundled via esbuild
     const queryKnowledgeFn = new NodejsFunction(this, "QueryKnowledgeHandler", {
       functionName: "enterprise-ai-governance-query",
@@ -229,17 +259,36 @@ export class AiGovernanceStack extends cdk.Stack {
       },
     });
 
+    const jwtAuthorizer = new HttpUserPoolAuthorizer(
+      "GovernanceJwtAuthorizer",
+      userPool,
+      {
+        userPoolClients: [userPoolClient],
+      }
+    );
+
     httpApi.addRoutes({
       path: "/api/query",
       methods: [apigwv2.HttpMethod.POST],
       integration: new HttpLambdaIntegration("QueryKnowledgeIntegration", queryKnowledgeFn),
+      authorizer: jwtAuthorizer,
     });
+
 
     // 5. Stack Outputs
     new cdk.CfnOutput(this, "ApiEndpointUrl", {
       value: `${httpApi.apiEndpoint}/api/query`,
       description: "POST endpoint for the Governed RAG API",
     });
+
+    new cdk.CfnOutput(this, "CognitoUserPoolId", {
+      value: userPool.userPoolId,
+    });
+
+    new cdk.CfnOutput(this, "CognitoClientId", {
+      value: userPoolClient.userPoolClientId,
+    });
+
   }
 }
 

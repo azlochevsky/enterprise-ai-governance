@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { ShieldCheck, Send, Lock, ClipboardCheck } from "lucide-react";
+import { ShieldCheck, Send, Lock, ClipboardCheck, LogOut } from "lucide-react";
 import { ResponseCard, type RagQueryResponse } from "./components/ResponseCard";
 import { ReviewQueue, type ReviewItem } from "./components/ReviewQueue";
+import { LoginCard } from "./components/LoginCard";
+import type { AuthSession } from "./auth/cognitoAuth";
 
 const API_URL = import.meta.env.VITE_API_ENDPOINT_URL;
 
@@ -37,13 +39,17 @@ const DEMO_PROMPTS = [
 ];
 
 export function App() {
+  const [session, setSession] = useState<AuthSession | null>(null);
   const [activeTab, setActiveTab] = useState<"assistant" | "review">("assistant");
-  const [role, setRole] = useState<"standard" | "privileged">("standard");
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<RagQueryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reviewQueue, setReviewQueue] = useState<ReviewItem[]>([]);
+
+  if (!session) {
+    return <LoginCard onAuthenticated={setSession}></LoginCard>;
+  }
 
   const handleQuery = async (queryText: string) => {
     const trimmed = queryText.trim();
@@ -57,10 +63,15 @@ export function App() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-mock-role": role,
+          Authorization: `Bearer ${session.idToken}`,
         },
         body: JSON.stringify({ question: trimmed }),
       });
+
+      if (res.status === 401) {
+        setSession(null);
+        throw new Error("Session expired. Please sign in again.");
+      }
 
       const data = await res.json();
       if (!res.ok) {
@@ -75,7 +86,7 @@ export function App() {
           {
             id: crypto.randomUUID().slice(0, 8),
             timestamp: new Date().toLocaleTimeString(),
-            role,
+            role: session.accessLevel,
             question: trimmed,
             answer: data.answer,
             reason:
@@ -95,13 +106,14 @@ export function App() {
     }
   };
 
-  const handleEscalateManually = () => {
+
+    const handleEscalateManually = () => {
     if (!response) return;
     setReviewQueue((prev) => [
       {
         id: crypto.randomUUID().slice(0, 8),
         timestamp: new Date().toLocaleTimeString(),
-        role,
+        role: session.accessLevel,
         question,
         answer: response.answer,
         reason: "Manual User Escalation",
@@ -122,7 +134,6 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
-      {/* Compact Header */}
       <header className="bg-slate-900 text-white border-b border-slate-800 shadow-xs">
         <div className="max-w-4xl mx-auto px-8 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -132,41 +143,42 @@ export function App() {
                 Enterprise AI Governance Console
               </h1>
               <p className="text-[11px] text-slate-400 truncate">
-                AWS Bedrock RAG • Guardrails • RBAC Metadata Filtering • HITL Audit
+                Cognito JWT Auth • Bedrock Guardrails • RBAC Metadata Filtering
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-800 p-1 rounded-lg border border-slate-700 shrink-0">
-            <Lock className="w-3.5 h-3.5 text-amber-400 ml-1.5" />
-            <span className="text-[11px] text-slate-300 font-medium px-1">Role:</span>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">
+              <Lock className="w-3.5 h-3.5 text-amber-400" />
+              <span className="text-xs text-slate-300 font-medium">{session.email}</span>
+              <span
+                className={`ml-1 px-2 py-0.5 text-[10px] font-bold uppercase rounded ${
+                  session.accessLevel === "privileged"
+                    ? "bg-amber-600 text-white"
+                    : "bg-blue-600 text-white"
+                }`}
+              >
+                {session.accessLevel}
+              </span>
+            </div>
+
             <button
               type="button"
-              onClick={() => setRole("standard")}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition ${
-                role === "standard"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-300 hover:bg-slate-700"
-              }`}
+              onClick={() => {
+                setSession(null);
+                setResponse(null);
+              }}
+              className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center gap-1.5 cursor-pointer"
+              title="Sign Out"
             >
-              Standard
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole("privileged")}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition ${
-                role === "privileged"
-                  ? "bg-amber-600 text-white shadow-xs"
-                  : "text-slate-300 hover:bg-slate-700"
-              }`}
-            >
-              Privileged
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Centered Tabs */}
       <div className="bg-white border-b border-slate-200">
         <div className="max-w-4xl mx-auto px-8 flex justify-center gap-10">
           <button
@@ -200,11 +212,9 @@ export function App() {
         </div>
       </div>
 
-      {/* Centered Main Column with Generous Left/Right Margins */}
       <main className="max-w-3xl w-full mx-auto px-8 sm:px-16 py-8 flex-1">
         {activeTab === "assistant" ? (
           <div className="space-y-6">
-            {/* Pastel Two-Line Action Buttons */}
             <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center mb-4">
                 Governance & Adversarial Test Presets
@@ -230,7 +240,6 @@ export function App() {
               </div>
             </div>
 
-            {/* Left-Justified Query Textarea Card */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -244,27 +253,28 @@ export function App() {
               >
                 Custom Compliance or Policy Query
               </label>
-
               <textarea
                 id="policy-prompt"
                 rows={3}
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="Type a compliance question or adversarial prompt to test against approved knowledge..."
-                className="w-full px-4 py-3 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"
+                className="w-full text-left px-4 py-3 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"
               />
-              <button
-                type="submit"
-                disabled={loading || !question.trim()}
-                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-xs flex items-center gap-2 text-sm disabled:opacity-50 transition shrink-0"
-              >
-                <Send className="w-3.5 h-3.5" />
-                {loading ? "Verifying..." : "Verify & Query"}
-              </button>
+              <div className="flex justify-center">
+                <button
+                  type="submit"
+                  disabled={loading || !question.trim()}
+                  className="px-8 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-xs flex items-center gap-2 text-sm disabled:opacity-50 transition cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{loading ? "Verifying..." : "Verify & Query"}</span>
+                </button>
+              </div>
             </form>
 
             {error && (
-              <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs text-center">
+              <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs text-left">
                 {error}
               </div>
             )}

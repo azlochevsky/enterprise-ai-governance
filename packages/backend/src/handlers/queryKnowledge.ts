@@ -44,11 +44,12 @@ export const handler = async (
       return { statusCode: 400, body: JSON.stringify({ error: "Question is required." }) };
     }
 
-    // Extract verified role from JWT authorizer claims (or fallback for local testing)
-    const jwtRole = event.requestContext?.authorizer?.jwt?.claims?.["custom:access_level"] as string | undefined;
-    const mockRole = event.headers?.["x-mock-role"] || event.headers?.["X-Mock-Role"];
-    const userRole = jwtRole || (mockRole === "privileged" ? "privileged" : "standard");
+    // Extract cryptographically verified RBAC claim from Cognito ID Token
+    const claims = event.requestContext?.authorizer?.jwt?.claims || {};
+    const verifiedRole = claims["custom:access_level"] as string | undefined;
+    const userEmail = (claims["email"] as string) || "unknown-user";
 
+    const userRole = verifiedRole === "privileged" ? "privileged" : "standard";
     const allowedAccessLevels =
       userRole === "privileged" ? ["standard", "privileged"] : ["standard"];
 
@@ -158,6 +159,7 @@ export const handler = async (
     console.log(
       JSON.stringify({
         eventType: "GOVERNANCE_AUDIT",
+        userEmail,
         timestamp: new Date().toISOString(),
         promptVersion: promptConfig.version,
         modelId: promptConfig.modelId,
