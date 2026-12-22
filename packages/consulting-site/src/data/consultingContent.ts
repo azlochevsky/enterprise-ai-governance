@@ -5,7 +5,7 @@ export const PROFILE = {
   email: "azlochevsky@gmail.com",
   githubUrl: "https://github.com/azlochevsky/enterprise-ai-governance",
   linkedinUrl: "https://www.linkedin.com/in/alex-zlochevsky-b328998/",
-  bookingUrl: "mailto:zlochevskyalex@https://gmail.com",
+  bookingUrl: "https://cal.com/alex-zlochevsky-0keahr",
 };
 
 export const PAIN_POINTS = [

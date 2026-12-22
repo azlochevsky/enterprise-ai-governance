@@ -34,6 +34,8 @@ export function App() {
 
           <a
             href={PROFILE.bookingUrl}
+            target="_blank"
+            rel="noreferrer" 
             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1.5"
           >
             <Calendar className="w-3.5 h-3.5" />
@@ -63,6 +65,8 @@ export function App() {
           <div className="pt-4 flex flex-wrap justify-center gap-4">
             <a
               href={PROFILE.bookingUrl}
+              target="_blank"
+              rel="noreferrer" 
               className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl text-sm flex items-center gap-2 shadow-sm transition"
             >
               <span>Schedule a 15-Min Architecture Review</span>
@@ -197,6 +201,8 @@ export function App() {
           <div className="pt-2 flex flex-wrap justify-center gap-4">
             <a
               href={PROFILE.bookingUrl}
+              target="_blank"
+              rel="noreferrer" 
               className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl transition"
             >
               Contact {PROFILE.name} ({PROFILE.email})
