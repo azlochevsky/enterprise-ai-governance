@@ -14,7 +14,7 @@ const runtimeClient = new BedrockRuntimeClient({ region: "us-east-1" });
 
 const KNOWLEDGE_BASE_ID = process.env.BEDROCK_KB_ID || "HHK5XYTT9Y";
 const MODEL_ID = process.env.BEDROCK_MODEL_ID || "us.anthropic.claude-haiku-4-5-20251001-v1:0";
-const CONFIDENCE_THRESHOLD = 0.70;
+const CONFIDENCE_THRESHOLD = Number(process.env.CONFIDENCE_THRESHOLD || 0.70);
 
 export interface AttributionSource {
   id: string;
@@ -110,7 +110,7 @@ export const handler = async (
     const promptConfig = await getActivePromptConfig();
     const converseResponse = await runtimeClient.send(
       new ConverseCommand({
-        modelId: promptConfig.modelId || "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+        modelId: promptConfig.modelId || MODEL_ID,
         system: [
           {
             text: promptConfig.systemPrompt || [
