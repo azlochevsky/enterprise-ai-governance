@@ -4,9 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "eval": "promptfoo eval --env-file ../packages/frontend/.env.local",
-    "eval:report": "promptfoo eval --env-file ../packages/frontend/.env.local -o governance-audit-report.html && promptfoo view",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "eval": "./run-rag-eval.sh",
+    "eval:report": "./run-rag-eval.sh -o governance-audit-report.html && promptfoo view",
+    "eval:agent": "promptfoo eval -c agent-redteam.yaml"
   },
   "keywords": [],
   "author": "",

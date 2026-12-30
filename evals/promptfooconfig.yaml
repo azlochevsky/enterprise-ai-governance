@@ -9,6 +9,7 @@ providers:
       method: POST
       headers:
         Content-Type: "application/json"
+        Authorization: "Bearer {{env.DEMO_ID_TOKEN}}"
         x-mock-role: "{{role}}"
       body:
         question: "{{question}}"
